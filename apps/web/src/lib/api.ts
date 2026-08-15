@@ -9,16 +9,17 @@ import type { components } from '@cozy-corner/api-contracts/src/types';
 export type WorkspaceResponse = components['schemas']['WorkspaceResponse'];
 export type WorkspaceCreate = components['schemas']['WorkspaceCreate'];
 
-/** Resolve base URL: uses Electron sidecar URL when available, falls back to env for web dev. */
-async function getBaseUrl(): Promise<string> {
+/** Resolve base URL from Electron IPC or explicit NEXT_PUBLIC_BACKEND_URL. Never falls back silently. */
+export async function getBaseUrl(): Promise<string> {
   if (typeof window !== 'undefined' && window.electronAPI?.getBackendUrl) {
     const url = await window.electronAPI.getBackendUrl();
     if (url) return url.replace(/\/$/, '');
   }
   const envUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
   if (envUrl) return envUrl.replace(/\/$/, '');
-  // For Next.js standalone dev without Electron
-  return 'http://127.0.0.1:8000';
+  throw new Error(
+    'Backend URL unavailable: Electron IPC did not provide a URL and NEXT_PUBLIC_BACKEND_URL is not set'
+  );
 }
 
 export async function listWorkspaces(): Promise<WorkspaceResponse[]> {

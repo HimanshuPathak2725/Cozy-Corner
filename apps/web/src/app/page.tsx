@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { getBaseUrl } from '@/lib/api';
 import { useWorkspaceStore } from '@/stores/workspace';
 
 interface BackendInfo {
@@ -55,41 +56,45 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    const port = backendInfo?.port || 8000;
-    const host = backendInfo?.host || '127.0.0.1';
-    const baseUrl = `http://${host}:${port}`;
-
     const checkStatus = async (): Promise<boolean> => {
       let isBackendReady = false;
 
       try {
-        const healthRes = await fetch(`${baseUrl}/health`);
-        if (healthRes.ok) {
-          const hJson: HealthData = await healthRes.json();
-          setHealthStatus(hJson.status);
-        } else {
-          setHealthStatus('error');
-        }
-      } catch {
-        setHealthStatus('disconnected');
-      }
+        const baseUrl = await getBaseUrl();
 
-      try {
-        const readyRes = await fetch(`${baseUrl}/ready`);
-        if (readyRes.ok) {
-          const rJson: ReadyData = await readyRes.json();
-          setReadyData(rJson);
-          setReadyError(null);
-          if (rJson.status === 'ready' && rJson.database === 'connected') {
-            isBackendReady = true;
+        try {
+          const healthRes = await fetch(`${baseUrl}/health`);
+          if (healthRes.ok) {
+            const hJson: HealthData = await healthRes.json();
+            setHealthStatus(hJson.status);
+          } else {
+            setHealthStatus('error');
           }
-        } else {
+        } catch {
+          setHealthStatus('disconnected');
+        }
+
+        try {
+          const readyRes = await fetch(`${baseUrl}/ready`);
+          if (readyRes.ok) {
+            const rJson: ReadyData = await readyRes.json();
+            setReadyData(rJson);
+            setReadyError(null);
+            if (rJson.status === 'ready' && rJson.database === 'connected') {
+              isBackendReady = true;
+            }
+          } else {
+            setReadyData(null);
+            setReadyError(`HTTP ${readyRes.status}`);
+          }
+        } catch (err) {
           setReadyData(null);
-          setReadyError(`HTTP ${readyRes.status}`);
+          setReadyError(err instanceof Error ? err.message : 'Connection failed');
         }
       } catch (err) {
+        setHealthStatus('disconnected');
         setReadyData(null);
-        setReadyError(err instanceof Error ? err.message : 'Connection failed');
+        setReadyError(err instanceof Error ? err.message : 'Backend URL unavailable');
       }
 
       setLastChecked(new Date().toLocaleTimeString());
