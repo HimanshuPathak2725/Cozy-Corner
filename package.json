@@ -1,0 +1,24 @@
+{
+  "name": "cozy-corner",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@11.18.0",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter @cozy-corner/web dev",
+    "dev:desktop": "pnpm --filter @cozy-corner/desktop dev",
+    "dev:backend": "cd apps/backend && uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload",
+    "build:web": "pnpm --filter @cozy-corner/web build",
+    "build:desktop": "pnpm --filter @cozy-corner/desktop build",
+    "build": "pnpm build:web && pnpm build:desktop",
+    "test": "pnpm test:backend",
+    "test:backend": "cd apps/backend && uv run pytest -v",
+    "test:desktop": "pnpm --filter @cozy-corner/desktop test",
+    "typecheck": "pnpm --filter @cozy-corner/web typecheck && pnpm --filter @cozy-corner/desktop typecheck"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2"
+  }
+}

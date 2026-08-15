@@ -1,0 +1,17 @@
+{
+  "name": "@cozy-corner/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "main": "dist/main/index.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc && electron .",
+    "test": "tsc && node test_lifecycle.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.9",
+    "electron": "43.2.0",
+    "typescript": "^5.8.2"
+  }
+}
