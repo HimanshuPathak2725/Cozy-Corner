@@ -4,6 +4,7 @@ Invariants:
 - Health endpoint (/health): process liveness only (HTTP 200).
 - Readiness endpoint (/ready): HTTP 503 before database readiness, HTTP 200 with persisted schema_version once ready.
 - Workspace endpoints: GET /api/v1/workspaces and POST /api/v1/workspaces.
+- Conversation endpoints: GET/POST /api/v1/workspaces/{workspace_id}/conversations.
 - Lifespan management for deterministic startup and clean SQLite teardown.
 - Exact-origin CORS configuration (no wildcards, loopback renderer origin only).
 - No POST /shutdown endpoint (parent desktop process owns lifecycle).
@@ -26,8 +27,8 @@ from pydantic import BaseModel, Field
 
 from app.config import BackendConfig, load_config
 from app.database import DatabaseManager
-from app.repository import WorkspaceRepository
-from app.schemas import WorkspaceCreate, WorkspaceResponse
+from app.repository import ConversationRepository, WorkspaceRepository
+from app.schemas import ConversationCreate, ConversationResponse, WorkspaceCreate, WorkspaceResponse
 
 # Setup structured logging format
 logging.basicConfig(
@@ -79,6 +80,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         schema_version = db_manager.initialize()
         app.state.schema_version = schema_version
         app.state.workspace_repo = WorkspaceRepository(db_manager)
+        app.state.conversation_repo = ConversationRepository(db_manager)
         app.state.is_ready = True
         duration_ms = (time.time() - start_time) * 1000
         logger.info(
@@ -192,6 +194,55 @@ def create_app(config: BackendConfig | None = None) -> FastAPI:
             raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Workspace repository not ready")
         record = repo.create(name=payload.name.strip())
         return WorkspaceResponse(**record)
+
+    def ensure_workspace_exists(workspace_id: str) -> None:
+        db_manager: DatabaseManager | None = getattr(application.state, "db_manager", None)
+        if db_manager is None or not db_manager.is_initialized:
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database not ready")
+
+        rows = db_manager.execute_query("SELECT 1 FROM workspaces WHERE id = ? LIMIT 1;", (workspace_id,))
+        if not rows:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found")
+
+    @application.get(
+        "/api/v1/workspaces/{workspace_id}/conversations",
+        response_model=list[ConversationResponse],
+        status_code=status.HTTP_200_OK,
+        summary="List conversations",
+        description="Retrieve conversations for an existing workspace in chronological order.",
+    )
+    async def list_conversations(workspace_id: str) -> list[ConversationResponse]:
+        """List conversations for a workspace."""
+        repo: ConversationRepository | None = getattr(application.state, "conversation_repo", None)
+        if repo is None:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Conversation repository not ready",
+            )
+
+        ensure_workspace_exists(workspace_id)
+        records = repo.list_by_workspace(workspace_id)
+        return [ConversationResponse(**record) for record in records]
+
+    @application.post(
+        "/api/v1/workspaces/{workspace_id}/conversations",
+        response_model=ConversationResponse,
+        status_code=status.HTTP_201_CREATED,
+        summary="Create conversation",
+        description="Create and persist a conversation with backend-generated UUID4 for an existing workspace.",
+    )
+    async def create_conversation(workspace_id: str, payload: ConversationCreate) -> ConversationResponse:
+        """Create a conversation for a workspace."""
+        repo: ConversationRepository | None = getattr(application.state, "conversation_repo", None)
+        if repo is None:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Conversation repository not ready",
+            )
+
+        ensure_workspace_exists(workspace_id)
+        record = repo.create(workspace_id=workspace_id, title=payload.title.strip())
+        return ConversationResponse(**record)
 
     return application
 

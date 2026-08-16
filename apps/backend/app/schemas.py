@@ -14,3 +14,15 @@ class WorkspaceResponse(BaseModel):
     name: str = Field(..., description="Workspace display name")
     created_at: str = Field(..., description="Creation timestamp in ISO-8601 UTC")
     updated_at: str = Field(..., description="Last update timestamp in ISO-8601 UTC")
+
+
+class ConversationCreate(BaseModel):
+    title: str = Field(..., min_length=1, description="Conversation display title")
+
+
+class ConversationResponse(BaseModel):
+    id: str = Field(..., description="Unique conversation UUID")
+    workspace_id: str = Field(..., description="Owning workspace UUID")
+    title: str = Field(..., description="Conversation display title")
+    created_at: str = Field(..., description="Creation timestamp in ISO-8601 UTC")
+    updated_at: str = Field(..., description="Last update timestamp in ISO-8601 UTC")

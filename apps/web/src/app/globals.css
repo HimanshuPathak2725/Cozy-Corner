@@ -90,6 +90,12 @@ body {
   padding: 8px;
   display: flex;
   flex-direction: column;
+  gap: 6px;
+}
+
+.workspace-group {
+  display: flex;
+  flex-direction: column;
   gap: 2px;
 }
 
@@ -158,9 +164,74 @@ body {
   white-space: nowrap;
 }
 
+.conversation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-left: 36px;
+  padding: 1px 0 4px;
+}
+
+.conversation-empty {
+  color: var(--text-muted);
+  font-size: 11px;
+  padding: 4px 8px;
+}
+
+.conversation-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 28px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 12px;
+  font-family: var(--font-sans);
+  text-align: left;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.conversation-item:hover {
+  background-color: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+}
+
+.conversation-item--active {
+  background-color: var(--accent-emerald-bg);
+  color: var(--accent-emerald);
+}
+
+.conversation-item-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: currentColor;
+  flex-shrink: 0;
+}
+
+.conversation-item-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .sidebar-create {
   padding: 12px;
   border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.create-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .sidebar-error {

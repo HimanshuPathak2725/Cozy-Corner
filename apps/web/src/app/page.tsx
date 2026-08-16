@@ -39,7 +39,7 @@ export default function Home() {
   const [lastChecked, setLastChecked] = useState<string>('');
   const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  const { activeWorkspaceId } = useWorkspaceStore();
+  const { activeWorkspaceId, activeConversationId } = useWorkspaceStore();
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.electronAPI) {
@@ -132,13 +132,13 @@ export default function Home() {
             <h1>Cozy Corner</h1>
             <p className="subtitle">Local-First AI Research Workspace</p>
           </div>
-          <span className="phase-pill">Phase 3 Workspace Persistence</span>
+          <span className="phase-pill">Phase 4 Conversation Shell</span>
         </div>
       </header>
 
       {/* Active workspace display */}
       <section className="active-workspace-panel">
-        <h2>Active Workspace</h2>
+        <h2>Active Selection</h2>
         {activeWorkspaceId ? (
           <>
             <p className="active-workspace-name">
@@ -146,6 +146,9 @@ export default function Home() {
               Workspace selected
             </p>
             <p className="active-workspace-id">{activeWorkspaceId}</p>
+            <p className="active-workspace-id">
+              Conversation: {activeConversationId ?? 'None selected'}
+            </p>
           </>
         ) : (
           <p className="no-workspace-hint">Select or create a workspace in the sidebar.</p>

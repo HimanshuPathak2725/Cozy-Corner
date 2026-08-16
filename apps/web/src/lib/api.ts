@@ -8,6 +8,8 @@ import type { components } from '@cozy-corner/api-contracts/src/types';
 
 export type WorkspaceResponse = components['schemas']['WorkspaceResponse'];
 export type WorkspaceCreate = components['schemas']['WorkspaceCreate'];
+export type ConversationResponse = components['schemas']['ConversationResponse'];
+export type ConversationCreate = components['schemas']['ConversationCreate'];
 
 /** Resolve base URL from Electron IPC or explicit NEXT_PUBLIC_BACKEND_URL. Never falls back silently. */
 export async function getBaseUrl(): Promise<string> {
@@ -44,4 +46,28 @@ export async function createWorkspace(name: string): Promise<WorkspaceResponse> 
     throw new Error(`POST /api/v1/workspaces failed: HTTP ${res.status} ${text}`);
   }
   return res.json() as Promise<WorkspaceResponse>;
+}
+
+export async function listConversations(workspaceId: string): Promise<ConversationResponse[]> {
+  const base = await getBaseUrl();
+  const res = await fetch(`${base}/api/v1/workspaces/${workspaceId}/conversations`);
+  if (!res.ok) {
+    throw new Error(`GET /api/v1/workspaces/${workspaceId}/conversations failed: HTTP ${res.status}`);
+  }
+  return res.json() as Promise<ConversationResponse[]>;
+}
+
+export async function createConversation(workspaceId: string, title: string): Promise<ConversationResponse> {
+  const base = await getBaseUrl();
+  const body: ConversationCreate = { title };
+  const res = await fetch(`${base}/api/v1/workspaces/${workspaceId}/conversations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`POST /api/v1/workspaces/${workspaceId}/conversations failed: HTTP ${res.status} ${text}`);
+  }
+  return res.json() as Promise<ConversationResponse>;
 }
