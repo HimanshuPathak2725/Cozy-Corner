@@ -5,6 +5,7 @@ Invariants:
 - Readiness endpoint (/ready): HTTP 503 before database readiness, HTTP 200 with persisted schema_version once ready.
 - Workspace endpoints: GET /api/v1/workspaces and POST /api/v1/workspaces.
 - Conversation endpoints: GET/POST /api/v1/workspaces/{workspace_id}/conversations.
+- Message endpoints: GET/POST /api/v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages.
 - Lifespan management for deterministic startup and clean SQLite teardown.
 - Exact-origin CORS configuration (no wildcards, loopback renderer origin only).
 - No POST /shutdown endpoint (parent desktop process owns lifecycle).
@@ -27,8 +28,15 @@ from pydantic import BaseModel, Field
 
 from app.config import BackendConfig, load_config
 from app.database import DatabaseManager
-from app.repository import ConversationRepository, WorkspaceRepository
-from app.schemas import ConversationCreate, ConversationResponse, WorkspaceCreate, WorkspaceResponse
+from app.repository import ConversationRepository, MessageRepository, WorkspaceRepository
+from app.schemas import (
+    ConversationCreate,
+    ConversationResponse,
+    MessageCreate,
+    MessageResponse,
+    WorkspaceCreate,
+    WorkspaceResponse,
+)
 
 # Setup structured logging format
 logging.basicConfig(
@@ -81,6 +89,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         app.state.schema_version = schema_version
         app.state.workspace_repo = WorkspaceRepository(db_manager)
         app.state.conversation_repo = ConversationRepository(db_manager)
+        app.state.message_repo = MessageRepository(db_manager)
         app.state.is_ready = True
         duration_ms = (time.time() - start_time) * 1000
         logger.info(
@@ -204,6 +213,25 @@ def create_app(config: BackendConfig | None = None) -> FastAPI:
         if not rows:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found")
 
+    def ensure_conversation_owned_by_workspace(conversation_id: str, workspace_id: str) -> None:
+        """Verify conversation exists and belongs to the given workspace.
+
+        Raises HTTP 404 in all failure cases — never leaks raw FK errors.
+        """
+        db_manager: DatabaseManager | None = getattr(application.state, "db_manager", None)
+        if db_manager is None or not db_manager.is_initialized:
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database not ready")
+
+        rows = db_manager.execute_query(
+            "SELECT workspace_id FROM conversations WHERE id = ? LIMIT 1;",
+            (conversation_id,),
+        )
+        if not rows:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+
+        if rows[0][0] != workspace_id:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+
     @application.get(
         "/api/v1/workspaces/{workspace_id}/conversations",
         response_model=list[ConversationResponse],
@@ -243,6 +271,54 @@ def create_app(config: BackendConfig | None = None) -> FastAPI:
         ensure_workspace_exists(workspace_id)
         record = repo.create(workspace_id=workspace_id, title=payload.title.strip())
         return ConversationResponse(**record)
+
+    @application.get(
+        "/api/v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages",
+        response_model=list[MessageResponse],
+        status_code=status.HTTP_200_OK,
+        summary="List messages",
+        description="Retrieve messages for an existing conversation in chronological order.",
+    )
+    async def list_messages(workspace_id: str, conversation_id: str) -> list[MessageResponse]:
+        """List messages for a conversation."""
+        repo: MessageRepository | None = getattr(application.state, "message_repo", None)
+        if repo is None:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Message repository not ready",
+            )
+
+        ensure_workspace_exists(workspace_id)
+        ensure_conversation_owned_by_workspace(conversation_id, workspace_id)
+        records = repo.list_by_conversation(conversation_id)
+        return [MessageResponse(**record) for record in records]
+
+    @application.post(
+        "/api/v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages",
+        response_model=MessageResponse,
+        status_code=status.HTTP_201_CREATED,
+        summary="Create message",
+        description="Create and persist a message with backend-generated UUID4 for an existing conversation.",
+    )
+    async def create_message(
+        workspace_id: str, conversation_id: str, payload: MessageCreate
+    ) -> MessageResponse:
+        """Create a message for a conversation."""
+        repo: MessageRepository | None = getattr(application.state, "message_repo", None)
+        if repo is None:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Message repository not ready",
+            )
+
+        ensure_workspace_exists(workspace_id)
+        ensure_conversation_owned_by_workspace(conversation_id, workspace_id)
+        record = repo.create(
+            conversation_id=conversation_id,
+            role=payload.role,
+            content=payload.content.strip(),
+        )
+        return MessageResponse(**record)
 
     return application
 

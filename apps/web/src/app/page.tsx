@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { getBaseUrl } from '@/lib/api';
+import { createMessage, getBaseUrl, listMessages } from '@/lib/api';
+import type { MessageResponse } from '@/lib/api';
 import { useWorkspaceStore } from '@/stores/workspace';
 
 interface BackendInfo {
@@ -39,7 +40,64 @@ export default function Home() {
   const [lastChecked, setLastChecked] = useState<string>('');
   const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
 
+  // Message panel — React-local state only; never in Zustand
+  const [messages, setMessages] = useState<MessageResponse[]>([]);
+  const [messageInput, setMessageInput] = useState('');
+  const [isSending, setIsSending] = useState(false);
+  const [messageError, setMessageError] = useState<string | null>(null);
+  const [isLoadingMessages, setIsLoadingMessages] = useState(false);
+
   const { activeWorkspaceId, activeConversationId } = useWorkspaceStore();
+
+  // Fetch messages whenever the active conversation changes
+  useEffect(() => {
+    if (!activeWorkspaceId || !activeConversationId) {
+      setMessages([]);
+      setMessageError(null);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingMessages(true);
+    setMessageError(null);
+
+    listMessages(activeWorkspaceId, activeConversationId)
+      .then((msgs) => {
+        if (!cancelled) setMessages(msgs);
+      })
+      .catch((err) => {
+        if (!cancelled)
+          setMessageError(err instanceof Error ? err.message : 'Failed to load messages');
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingMessages(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeWorkspaceId, activeConversationId]);
+
+  const handleSendMessage = async () => {
+    const content = messageInput.trim();
+    if (!content || !activeWorkspaceId || !activeConversationId || isSending) return;
+
+    setIsSending(true);
+    setMessageError(null);
+    try {
+      const created = await createMessage(activeWorkspaceId, activeConversationId, 'user', content);
+      setMessages((prev) => [...prev, created]);
+      setMessageInput('');
+    } catch (err) {
+      setMessageError(err instanceof Error ? err.message : 'Failed to send message');
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const handleMessageKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') handleSendMessage();
+  };
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.electronAPI) {
@@ -132,7 +190,7 @@ export default function Home() {
             <h1>Cozy Corner</h1>
             <p className="subtitle">Local-First AI Research Workspace</p>
           </div>
-          <span className="phase-pill">Phase 4 Conversation Shell</span>
+          <span className="phase-pill">Phase 5 Message Shell</span>
         </div>
       </header>
 
@@ -141,10 +199,7 @@ export default function Home() {
         <h2>Active Selection</h2>
         {activeWorkspaceId ? (
           <>
-            <p className="active-workspace-name">
-              {/* Name is in the sidebar; show ID as confirmation */}
-              Workspace selected
-            </p>
+            <p className="active-workspace-name">Workspace selected</p>
             <p className="active-workspace-id">{activeWorkspaceId}</p>
             <p className="active-workspace-id">
               Conversation: {activeConversationId ?? 'None selected'}
@@ -154,6 +209,88 @@ export default function Home() {
           <p className="no-workspace-hint">Select or create a workspace in the sidebar.</p>
         )}
       </section>
+
+      {/* Message panel — shown only when a conversation is active */}
+      {activeWorkspaceId && activeConversationId && (
+        <section className="card" style={{ margin: '1rem', padding: '1rem' }}>
+          <h2 style={{ marginBottom: '0.5rem' }}>Messages</h2>
+
+          {isLoadingMessages && <p>Loading messages…</p>}
+
+          {messageError && (
+            <p style={{ color: 'var(--color-error, red)', marginBottom: '0.5rem' }}>
+              {messageError}
+            </p>
+          )}
+
+          <div
+            style={{
+              minHeight: '8rem',
+              maxHeight: '24rem',
+              overflowY: 'auto',
+              border: '1px solid var(--color-border, #ccc)',
+              borderRadius: '4px',
+              padding: '0.5rem',
+              marginBottom: '0.75rem',
+            }}
+          >
+            {messages.length === 0 && !isLoadingMessages ? (
+              <p style={{ color: 'var(--color-muted, #888)', fontSize: '0.875rem' }}>
+                No messages yet. Type below to start.
+              </p>
+            ) : (
+              messages.map((msg) => (
+                <div
+                  key={msg.id}
+                  style={{
+                    marginBottom: '0.5rem',
+                    padding: '0.4rem 0.6rem',
+                    borderRadius: '4px',
+                    background:
+                      msg.role === 'user'
+                        ? 'var(--color-user-bubble, #e8f0fe)'
+                        : 'var(--color-assistant-bubble, #f1f3f4)',
+                  }}
+                >
+                  <span
+                    style={{
+                      fontWeight: 600,
+                      fontSize: '0.75rem',
+                      textTransform: 'uppercase',
+                      marginRight: '0.5rem',
+                    }}
+                  >
+                    {msg.role}
+                  </span>
+                  <span>{msg.content}</span>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <input
+              type="text"
+              className="create-input"
+              placeholder="Type a message…"
+              value={messageInput}
+              onChange={(e) => setMessageInput(e.target.value)}
+              onKeyDown={handleMessageKeyDown}
+              disabled={isSending}
+              maxLength={4000}
+              style={{ flex: 1 }}
+            />
+            <button
+              className="create-btn"
+              onClick={handleSendMessage}
+              disabled={isSending || !messageInput.trim()}
+              aria-label="Send message"
+            >
+              {isSending ? '…' : 'Send'}
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* Runtime health status */}
       <div className="status-grid">
@@ -229,7 +366,7 @@ export default function Home() {
       </div>
 
       <footer className="footer">
-        Cozy Corner Phase 3 • Workspace Persistence
+        Cozy Corner Phase 5 • Message Persistence Shell
       </footer>
     </div>
   );

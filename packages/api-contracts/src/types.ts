@@ -52,6 +52,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List messages
+         * @description Retrieve messages for an existing conversation in chronological order.
+         */
+        get: operations["list_messages_api_v1_workspaces__workspace_id__conversations__conversation_id__messages_get"];
+        put?: never;
+        /**
+         * Create message
+         * @description Create and persist a message with backend-generated UUID4 for an existing conversation.
+         */
+        post: operations["create_message_api_v1_workspaces__workspace_id__conversations__conversation_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -145,6 +169,53 @@ export interface components {
              * @default alive
              */
             status: string;
+        };
+        /** MessageCreate */
+        MessageCreate: {
+            /**
+             * Content
+             * @description Message text content
+             */
+            content: string;
+            /**
+             * Role
+             * @description Message role: user, assistant, or system
+             * @enum {string}
+             */
+            role: "user" | "assistant" | "system";
+        };
+        /** MessageResponse */
+        MessageResponse: {
+            /**
+             * Content
+             * @description Message text content
+             */
+            content: string;
+            /**
+             * Conversation Id
+             * @description Owning conversation UUID
+             */
+            conversation_id: string;
+            /**
+             * Created At
+             * @description Creation timestamp in ISO-8601 UTC
+             */
+            created_at: string;
+            /**
+             * Id
+             * @description Unique message UUID
+             */
+            id: string;
+            /**
+             * Role
+             * @description Message role
+             */
+            role: string;
+            /**
+             * Updated At
+             * @description Last update timestamp in ISO-8601 UTC
+             */
+            updated_at: string;
         };
         /** NotReadyResponse */
         NotReadyResponse: {
@@ -334,6 +405,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConversationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_messages_api_v1_workspaces__workspace_id__conversations__conversation_id__messages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_message_api_v1_workspaces__workspace_id__conversations__conversation_id__messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
                 };
             };
             /** @description Validation Error */

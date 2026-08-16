@@ -10,6 +10,8 @@ export type WorkspaceResponse = components['schemas']['WorkspaceResponse'];
 export type WorkspaceCreate = components['schemas']['WorkspaceCreate'];
 export type ConversationResponse = components['schemas']['ConversationResponse'];
 export type ConversationCreate = components['schemas']['ConversationCreate'];
+export type MessageResponse = components['schemas']['MessageResponse'];
+export type MessageCreate = components['schemas']['MessageCreate'];
 
 /** Resolve base URL from Electron IPC or explicit NEXT_PUBLIC_BACKEND_URL. Never falls back silently. */
 export async function getBaseUrl(): Promise<string> {
@@ -70,4 +72,45 @@ export async function createConversation(workspaceId: string, title: string): Pr
     throw new Error(`POST /api/v1/workspaces/${workspaceId}/conversations failed: HTTP ${res.status} ${text}`);
   }
   return res.json() as Promise<ConversationResponse>;
+}
+
+export async function listMessages(
+  workspaceId: string,
+  conversationId: string
+): Promise<MessageResponse[]> {
+  const base = await getBaseUrl();
+  const res = await fetch(
+    `${base}/api/v1/workspaces/${workspaceId}/conversations/${conversationId}/messages`
+  );
+  if (!res.ok) {
+    throw new Error(
+      `GET /api/v1/workspaces/${workspaceId}/conversations/${conversationId}/messages failed: HTTP ${res.status}`
+    );
+  }
+  return res.json() as Promise<MessageResponse[]>;
+}
+
+export async function createMessage(
+  workspaceId: string,
+  conversationId: string,
+  role: MessageCreate['role'],
+  content: string
+): Promise<MessageResponse> {
+  const base = await getBaseUrl();
+  const body: MessageCreate = { role, content };
+  const res = await fetch(
+    `${base}/api/v1/workspaces/${workspaceId}/conversations/${conversationId}/messages`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }
+  );
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(
+      `POST /api/v1/workspaces/${workspaceId}/conversations/${conversationId}/messages failed: HTTP ${res.status} ${text}`
+    );
+  }
+  return res.json() as Promise<MessageResponse>;
 }
